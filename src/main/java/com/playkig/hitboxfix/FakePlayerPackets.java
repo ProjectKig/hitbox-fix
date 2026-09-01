@@ -34,7 +34,7 @@ public class FakePlayerPackets extends PacketAdapter {
             PacketType.Play.Server.ENTITY_TELEPORT, PacketType.Play.Client.USE_ENTITY);
   }
 
-  private void onPlayerSpawn(PacketEvent event, Player player, UserConnection connection) {
+  private void onPlayerSpawn(PacketEvent event, int entityId, UUID uuid, UserConnection connection) {
     List<UUID> toRemove = new ArrayList<>();
     BitSet profileActions = new BitSet(6);
     profileActions.set(0);
@@ -45,7 +45,7 @@ public class FakePlayerPackets extends PacketAdapter {
     double posZ = event.getPacket().getIntegers().read(3) / 32D;
 
     PacketWrapper.create(ClientboundPackets1_19_4.BUNDLE_DELIMITER, connection).send(Protocol1_19_4To1_20.class);
-    HitboxFixPlugin.PLAYER_REGISTRY.forEachFake(player.getEntityId(), player.getUniqueIdForDisplay(), (fakeId, fakeUuid, template) -> {
+    HitboxFixPlugin.PLAYER_REGISTRY.forEachFake(entityId, uuid, (fakeId, fakeUuid, template) -> {
       toRemove.add(fakeUuid);
 
       PacketWrapper playerInfoAdd = PacketWrapper.create(ClientboundPackets1_19_4.PLAYER_INFO_UPDATE, connection);
@@ -74,6 +74,17 @@ public class FakePlayerPackets extends PacketAdapter {
       setEntityData.write(Types.VAR_INT, fakeId);
       setEntityData.write(Types.ENTITY_DATA_LIST1_12, entityData);
       setEntityData.send(Protocol1_19_4To1_20.class);
+
+      if (template.scale() != 1.0) {
+        // Scale attribute
+        PacketWrapper attributes = PacketWrapper.create(ClientboundPackets1_19_4.UPDATE_ATTRIBUTES, connection);
+        attributes.write(Types.VAR_INT, fakeId);
+        attributes.write(Types.VAR_INT, 1);
+        attributes.write(Types.STRING, "generic.scale");
+        attributes.write(Types.DOUBLE, template.scale());
+        attributes.write(Types.VAR_INT, 0);
+        attributes.send(Protocol1_19_4To1_20.class);
+      }
     });
 
     PacketWrapper playerInfoRemove = PacketWrapper.create(ClientboundPackets1_19_4.PLAYER_INFO_REMOVE, connection);
@@ -120,10 +131,9 @@ public class FakePlayerPackets extends PacketAdapter {
     Entity entity = event.getPlayer().getWorld().getEntityById(entityId);
     UserConnection conn = Via.getManager().getConnectionManager().getServerConnection(event.getPlayer().getUniqueId());
     if (packetType == PacketType.Play.Server.NAMED_ENTITY_SPAWN) {
-      if (entity instanceof Player player) {
-        onPlayerSpawn(event, player, conn);
-        return;
-      }
+      UUID uuid = event.getPacket().getUUIDs().read(0);
+      onPlayerSpawn(event, entityId, uuid, conn);
+      return;
     }
     if (!(entity instanceof Player)) {
       return;
@@ -138,16 +148,23 @@ public class FakePlayerPackets extends PacketAdapter {
     }
     PacketWrapper.create(ClientboundPackets1_19_4.BUNDLE_DELIMITER, conn).send(Protocol1_19_4To1_20.class);
     HitboxFixPlugin.PLAYER_REGISTRY.forEachFake(entityId, null, (fakeId, fakeUuid, template) -> {
-      PacketContainer clone = event.getPacket().deepClone();
-      clone.getIntegers().write(0, fakeId);
-      // For relative move, use the same values and just change the entity id
       // For teleport, change both id and coordinates
       if (packetType == PacketType.Play.Server.ENTITY_TELEPORT) {
-        int base = 0;
-        clone.getIntegers().write(base + 1, (int) Math.floor((posX + template.dx()) * 32D));
-        clone.getIntegers().write(base + 2, (int) Math.floor((posY + template.dy()) * 32D));
-        clone.getIntegers().write(base + 3, (int) Math.floor((posZ + template.dz()) * 32D));
+        // We need a higher precision packet here
+        PacketWrapper teleport = PacketWrapper.create(ClientboundPackets1_19_4.TELEPORT_ENTITY, conn);
+        teleport.write(Types.VAR_INT, fakeId);
+        teleport.write(Types.DOUBLE, posX + template.dx());
+        teleport.write(Types.DOUBLE, posY + template.dy());
+        teleport.write(Types.DOUBLE, posZ + template.dz());
+        teleport.write(Types.BYTE, (byte) 0);
+        teleport.write(Types.BYTE, (byte) 0);
+        teleport.write(Types.BOOLEAN, event.getPacket().getBooleans().read(0));
+        teleport.send(Protocol1_19_4To1_20.class);
+        return;
       }
+      // For relative move, use the same values and just change the entity id
+      PacketContainer clone = event.getPacket().deepClone();
+      clone.getIntegers().write(0, fakeId);
       try {
         ProtocolLibrary.getProtocolManager().sendServerPacket(event.getPlayer(), clone);
       } catch (InvocationTargetException e) {

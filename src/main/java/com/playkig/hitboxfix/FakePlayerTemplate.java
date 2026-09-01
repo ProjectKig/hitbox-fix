@@ -7,12 +7,14 @@ public class FakePlayerTemplate {
   private final double dx;
   private final double dy;
   private final double dz;
+  private final double scale;
 
   public FakePlayerTemplate(int id, ConfigurationSection config) {
     this.id = id;
     this.dx = config.getDouble("x");
     this.dy = config.getDouble("y");
     this.dz = config.getDouble("z");
+    this.scale = config.getDouble("scale");
   }
 
   public int id() {
@@ -29,5 +31,9 @@ public class FakePlayerTemplate {
 
   public double dz() {
     return dz;
+  }
+
+  public double scale() {
+    return scale;
   }
 }

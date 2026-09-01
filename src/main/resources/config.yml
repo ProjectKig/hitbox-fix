@@ -1,49 +1,38 @@
+# h
 id-multiplier: 1000
 id-bit: 30
-# Location offsets for fake players
-offsets:
-  - x: -0.1
-    y: 0.0
-    z: -0.1
-  - x: -0.1
-    y: 0.0
-    z: 0.1
-  - x: -0.1
-    y: 0.0
-    z: 0.1
-  - x: 0.1
-    y: 0.0
-    z: -0.1
-  - x: 0.1
-    y: 0.0
-    z: 0.1
-  - x: -0.1
-    y: 0.1
-    z: -0.1
-  - x: -0.1
-    y: 0.1
-    z: 0.1
-  - x: 0.1
-    y: 0.1
-    z: -0.1
-  - x: 0.1
-    y: 0.1
-    z: 0.1
+
+# Hitbox size override for non-player entities. Implemented using interaction
+# entities that cover the whole entity, meaning the hitbox size must be bigger than
+# the vanilla one.
+hitbox-sizes:
+  # Grows the hitbox by this margin, useful to configure vanilla sizes below and
+  # add this implicitly
+  margin: 0.1
+  entities:
+    creeper:
+      width: 0.6
+      height: 1.8
+
+# Fake players to use to change the hitbox size of real players
+# Default explanation:
+# 1.111..x scale gives a hitbox size of 0.6666.. width and 2.0 height
+# This means we align perfectly on the vertical axis (default hitbox height is 1.8, so this adds
+# 0.1 on both ends), but we must use 4 entities to cover the horizontal directions. (default hitbox width is 0.6)
+player-templates:
   - x: -0.1
     y: -0.1
-    z: -0.1
+    z: -0.06666667
+    scale: 1.111111111
   - x: -0.1
     y: -0.1
-    z: 0.1
+    z: 0.06666667
+    scale: 1.111111111
   - x: 0.1
     y: -0.1
-    z: -0.1
+    z: -0.06666667
+    scale: 1.111111111
   - x: 0.1
     y: -0.1
-    z: 0.1
-  - x: 0.0
-    y: 0.1
-    z: 0.0
-  - x: 0.0
-    y: -0.1
-    z: 0.0
+    z: 0.06666667
+    scale: 1.111111111

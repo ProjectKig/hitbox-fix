@@ -15,7 +15,7 @@ public class FakePlayerRegistry {
   FakePlayerRegistry(ConfigurationSection config) {
     this.idMultiplier = config.getInt("id-multiplier");
     this.idMask = 1 << config.getInt("id-bit");
-    List<ConfigurationSection> offsets = YamlUtils.getConfigList(config, "offsets");
+    List<ConfigurationSection> offsets = YamlUtils.getConfigList(config, "player-templates");
     this.templates = new ArrayList<>();
     for (int i = 0; i < offsets.size(); i++) {
       this.templates.add(new FakePlayerTemplate(i, offsets.get(i)));
