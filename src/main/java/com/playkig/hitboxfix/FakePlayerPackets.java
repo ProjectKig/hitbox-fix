@@ -100,7 +100,7 @@ public class FakePlayerPackets extends PacketAdapter {
 
   @Override
   public void onPacketSending(PacketEvent event) {
-    if (Via.getAPI().getPlayerProtocolVersion(event.getPlayer().getUniqueId()).olderThan(ProtocolVersion.v1_19_4)) {
+    if (!HitboxFixPlugin.PLAYER_REGISTRY.shouldRun(event.getPlayer())) {
       return;
     }
     PacketType packetType = event.getPacketType();
@@ -176,7 +176,8 @@ public class FakePlayerPackets extends PacketAdapter {
 
   @Override
   public void onPacketReceiving(PacketEvent event) {
-    if (event.getPacketType() != PacketType.Play.Client.USE_ENTITY) {
+    if (!HitboxFixPlugin.PLAYER_REGISTRY.shouldRun(event.getPlayer())
+            || event.getPacketType() != PacketType.Play.Client.USE_ENTITY) {
       return;
     }
     int entityId = event.getPacket().getIntegers().read(0);

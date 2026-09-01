@@ -1,6 +1,16 @@
-# h
-id-multiplier: 1000
-id-bit: 30
+# Minimum protocol version to spoof hitbox sizes. Accepts protocol version numbers and common version names.
+# Must be at least 1.19.4 for bundle and interaction entity support.
+# 1.20.5+ is recommended because of the scale entity attribute, which allows reducing the number of fake entities per
+# player.
+min-version: 1.20.5
+
+# ID generation for fake entities
+fake-id:
+  # The entity's real ID will be multiplied by this number before generating the fake IDs, set to a high enough
+  # value to avoid collisions with real entities.
+  multiplier: 1000
+  # Bit to set to denote fake entities, allows for quick recognition without lookups
+  bit: 30
 
 # Hitbox size override for non-player entities. Implemented using interaction
 # entities that cover the whole entity, meaning the hitbox size must be bigger than
@@ -14,7 +24,7 @@ hitbox-sizes:
       width: 0.6
       height: 1.8
 
-# Fake players to use to change the hitbox size of real players
+# Fake players used to change the hitbox size of real players
 # Default explanation:
 # 1.111..x scale gives a hitbox size of 0.6666.. width and 2.0 height
 # This means we align perfectly on the vertical axis (default hitbox height is 1.8, so this adds
