@@ -30,19 +30,19 @@ hitbox-sizes:
 # This means we align perfectly on the vertical axis (default hitbox height is 1.8, so this adds
 # 0.1 on both ends), but we must use 4 entities to cover the horizontal directions. (default hitbox width is 0.6)
 player-templates:
-  - x: -0.1
+  - x: -0.06666667
     y: -0.1
     z: -0.06666667
     scale: 1.111111111
-  - x: -0.1
+  - x: -0.06666667
     y: -0.1
     z: 0.06666667
     scale: 1.111111111
-  - x: 0.1
+  - x: 0.06666667
     y: -0.1
     z: -0.06666667
     scale: 1.111111111
-  - x: 0.1
+  - x: 0.06666667
     y: -0.1
     z: 0.06666667
     scale: 1.111111111

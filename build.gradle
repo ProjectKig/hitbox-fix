@@ -4,19 +4,16 @@ plugins {
 }
 
 group 'com.playkig'
-version '1.0-SNAPSHOT'
+version '0.1.0-SNAPSHOT'
 
 compileJava.options.encoding = 'UTF-8'
 compileTestJava.options.encoding = 'UTF-8'
 
 repositories {
-    maven { url "https://jitpack.io/" }
     mavenCentral()
-    maven { url "https://libraries.minecraft.net" }
-    maven { url 'https://repo.md-5.net/content/repositories/snapshots/' }
     maven { url 'https://repo.rocco.dev/repository/snapshots/' }
-    maven { url "https://repo.viaversion.com" }
     maven { url 'https://repo.rocco.dev/repository/releases/' }
+    maven { url "https://repo.viaversion.com" }
 }
 
 dependencies {
