@@ -1,18 +1,15 @@
 package com.playkig.hitboxfix;
 
 import com.comphenix.protocol.PacketType;
-import com.comphenix.protocol.ProtocolLibrary;
 import com.comphenix.protocol.events.PacketAdapter;
-import com.comphenix.protocol.events.PacketContainer;
 import com.comphenix.protocol.events.PacketEvent;
 import com.viaversion.viaversion.api.Via;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.GameProfile;
 import com.viaversion.viaversion.api.minecraft.entitydata.EntityData;
-import com.viaversion.viaversion.api.minecraft.entitydata.types.EntityDataTypes1_12;
 import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
-import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import com.viaversion.viaversion.api.type.Types;
+import com.viaversion.viaversion.api.type.types.version.Types1_19_4;
 import com.viaversion.viaversion.libs.fastutil.ints.IntArrayList;
 import com.viaversion.viaversion.libs.fastutil.ints.IntList;
 import com.viaversion.viaversion.protocols.v1_19_3to1_19_4.packet.ClientboundPackets1_19_4;
@@ -21,7 +18,6 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 
-import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.List;
@@ -39,12 +35,15 @@ public class FakePlayerPackets extends PacketAdapter {
     BitSet profileActions = new BitSet(6);
     profileActions.set(0);
     profileActions.set(3);
-    List<EntityData> entityData = List.of(new EntityData(0, EntityDataTypes1_12.BYTE, (byte) 0x20)); // invisible
+    List<EntityData> entityData = List.of(
+            new EntityData(0, Types1_19_4.ENTITY_DATA_TYPES.byteType, (byte) 0x20), // invisible
+            new EntityData(4, Types1_19_4.ENTITY_DATA_TYPES.booleanType, true) // silent
+    );
     double posX = event.getPacket().getIntegers().read(1) / 32D;
     double posY = event.getPacket().getIntegers().read(2) / 32D;
     double posZ = event.getPacket().getIntegers().read(3) / 32D;
 
-    PacketWrapper.create(ClientboundPackets1_19_4.BUNDLE_DELIMITER, connection).send(Protocol1_19_4To1_20.class);
+    List<PacketWrapper> packets = new ArrayList<>();
     HitboxFixPlugin.PLAYER_REGISTRY.forEachFake(entityId, uuid, (fakeId, fakeUuid, template) -> {
       toRemove.add(fakeUuid);
 
@@ -57,7 +56,7 @@ public class FakePlayerPackets extends PacketAdapter {
       playerInfoAdd.write(Types.PROFILE_PROPERTY_ARRAY, new GameProfile.Property[0]);
       // action 2 - set unlisted
       playerInfoAdd.write(Types.BOOLEAN, false);
-      playerInfoAdd.send(Protocol1_19_4To1_20.class);
+      packets.add(playerInfoAdd);
 
       PacketWrapper spawnPlayer = PacketWrapper.create(ClientboundPackets1_19_4.ADD_PLAYER, connection);
       spawnPlayer.write(Types.VAR_INT, fakeId);
@@ -67,13 +66,13 @@ public class FakePlayerPackets extends PacketAdapter {
       spawnPlayer.write(Types.DOUBLE, posZ + template.dz());
       spawnPlayer.write(Types.BYTE, (byte) 0);
       spawnPlayer.write(Types.BYTE, (byte) 0);
-      spawnPlayer.send(Protocol1_19_4To1_20.class);
+      packets.add(spawnPlayer);
 
       // Set invisible
       PacketWrapper setEntityData = PacketWrapper.create(ClientboundPackets1_19_4.SET_ENTITY_DATA, connection);
       setEntityData.write(Types.VAR_INT, fakeId);
       setEntityData.write(Types.ENTITY_DATA_LIST1_12, entityData);
-      setEntityData.send(Protocol1_19_4To1_20.class);
+      packets.add(setEntityData);
 
       if (template.scale() != 1.0) {
         // Scale attribute
@@ -83,15 +82,24 @@ public class FakePlayerPackets extends PacketAdapter {
         attributes.write(Types.STRING, "generic.scale");
         attributes.write(Types.DOUBLE, template.scale());
         attributes.write(Types.VAR_INT, 0);
-        attributes.send(Protocol1_19_4To1_20.class);
+        packets.add(attributes);
       }
     });
 
     PacketWrapper playerInfoRemove = PacketWrapper.create(ClientboundPackets1_19_4.PLAYER_INFO_REMOVE, connection);
     playerInfoRemove.write(Types.UUID_ARRAY, toRemove.toArray(new UUID[0]));
-    playerInfoRemove.send(Protocol1_19_4To1_20.class);
+    packets.add(playerInfoRemove);
 
-    PacketWrapper.create(ClientboundPackets1_19_4.BUNDLE_DELIMITER, connection).send(Protocol1_19_4To1_20.class);
+    connection.getChannel().eventLoop().execute(() -> {
+      if (!connection.isActive() || connection.isPendingDisconnect()) {
+        return;
+      }
+      PacketWrapper.create(ClientboundPackets1_19_4.BUNDLE_DELIMITER, connection).send(Protocol1_19_4To1_20.class);
+      for (PacketWrapper packet : packets) {
+        packet.send(Protocol1_19_4To1_20.class);
+      }
+      PacketWrapper.create(ClientboundPackets1_19_4.BUNDLE_DELIMITER, connection).send(Protocol1_19_4To1_20.class);
+    });
   }
 
   private void onMobSpawn() {
@@ -122,6 +130,7 @@ public class FakePlayerPackets extends PacketAdapter {
         }
       }
       if (newIds != null) {
+        event.setPacket(event.getPacket().deepClone());
         event.getPacket().getIntegerArrays().write(0, newIds.toIntArray());
       }
       return;
@@ -130,6 +139,9 @@ public class FakePlayerPackets extends PacketAdapter {
     int entityId = event.getPacket().getIntegers().read(0);
     Entity entity = event.getPlayer().getWorld().getEntityById(entityId);
     UserConnection conn = Via.getManager().getConnectionManager().getServerConnection(event.getPlayer().getUniqueId());
+    if (conn == null || !conn.isActive() || conn.isPendingDisconnect()) {
+      return;
+    }
     if (packetType == PacketType.Play.Server.NAMED_ENTITY_SPAWN) {
       UUID uuid = event.getPacket().getUUIDs().read(0);
       onPlayerSpawn(event, entityId, uuid, conn);
@@ -144,34 +156,43 @@ public class FakePlayerPackets extends PacketAdapter {
       posY = event.getPacket().getIntegers().read(2) / 32D;
       posZ = event.getPacket().getIntegers().read(3) / 32D;
     } else {
-      posX = posY = posZ = 0;
+      posX = event.getPacket().getBytes().read(0);
+      posY = event.getPacket().getBytes().read(1);
+      posZ = event.getPacket().getBytes().read(2);
     }
-    PacketWrapper.create(ClientboundPackets1_19_4.BUNDLE_DELIMITER, conn).send(Protocol1_19_4To1_20.class);
-    HitboxFixPlugin.PLAYER_REGISTRY.forEachFake(entityId, null, (fakeId, fakeUuid, template) -> {
-      // For teleport, change both id and coordinates
-      if (packetType == PacketType.Play.Server.ENTITY_TELEPORT) {
-        // We need a higher precision packet here
-        PacketWrapper teleport = PacketWrapper.create(ClientboundPackets1_19_4.TELEPORT_ENTITY, conn);
-        teleport.write(Types.VAR_INT, fakeId);
-        teleport.write(Types.DOUBLE, posX + template.dx());
-        teleport.write(Types.DOUBLE, posY + template.dy());
-        teleport.write(Types.DOUBLE, posZ + template.dz());
-        teleport.write(Types.BYTE, (byte) 0);
-        teleport.write(Types.BYTE, (byte) 0);
-        teleport.write(Types.BOOLEAN, event.getPacket().getBooleans().read(0));
-        teleport.send(Protocol1_19_4To1_20.class);
+    boolean onGround = event.getPacket().getBooleans().read(0);
+    conn.getChannel().eventLoop().execute(() -> {
+      if (!conn.isActive() || conn.isPendingDisconnect()) {
         return;
       }
-      // For relative move, use the same values and just change the entity id
-      PacketContainer clone = event.getPacket().deepClone();
-      clone.getIntegers().write(0, fakeId);
-      try {
-        ProtocolLibrary.getProtocolManager().sendServerPacket(event.getPlayer(), clone);
-      } catch (InvocationTargetException e) {
-        throw new RuntimeException(e);
-      }
+      PacketWrapper.create(ClientboundPackets1_19_4.BUNDLE_DELIMITER, conn).send(Protocol1_19_4To1_20.class);
+      HitboxFixPlugin.PLAYER_REGISTRY.forEachFake(entityId, null, (fakeId, fakeUuid, template) -> {
+        // For teleport, change both id and coordinates
+        if (packetType == PacketType.Play.Server.ENTITY_TELEPORT) {
+          // We need a higher precision packet here
+          PacketWrapper teleport = PacketWrapper.create(ClientboundPackets1_19_4.TELEPORT_ENTITY, conn);
+          teleport.write(Types.VAR_INT, fakeId);
+          teleport.write(Types.DOUBLE, posX + template.dx());
+          teleport.write(Types.DOUBLE, posY + template.dy());
+          teleport.write(Types.DOUBLE, posZ + template.dz());
+          teleport.write(Types.BYTE, (byte) 0);
+          teleport.write(Types.BYTE, (byte) 0);
+          teleport.write(Types.BOOLEAN, onGround);
+          teleport.send(Protocol1_19_4To1_20.class);
+        } else {
+          // For relative move, use the same values and just change the entity id
+          PacketWrapper relMove = PacketWrapper.create(ClientboundPackets1_19_4.MOVE_ENTITY_POS, conn);
+          relMove.write(Types.VAR_INT, fakeId);
+          relMove.write(Types.SHORT, (short) (posX * 128));
+          relMove.write(Types.SHORT, (short) (posY * 128));
+          relMove.write(Types.SHORT, (short) (posZ * 128));
+          relMove.write(Types.BOOLEAN, onGround);
+          relMove.send(Protocol1_19_4To1_20.class);
+        }
+      });
+      PacketWrapper.create(ClientboundPackets1_19_4.BUNDLE_DELIMITER, conn).send(Protocol1_19_4To1_20.class);
     });
-    PacketWrapper.create(ClientboundPackets1_19_4.BUNDLE_DELIMITER, conn).send(Protocol1_19_4To1_20.class);
+
   }
 
   @Override
