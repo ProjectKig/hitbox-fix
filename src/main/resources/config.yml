@@ -8,7 +8,7 @@ min-version: 1.20.5
 fake-id:
   # The entity's real ID will be multiplied by this number before generating the fake IDs, set to a high enough
   # value to avoid collisions with real entities.
-  multiplier: 1000
+  multiplier: 8
   # Bit to set to denote fake entities, allows for quick recognition without lookups
   bit: 30
 
