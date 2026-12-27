@@ -4,16 +4,24 @@ import com.comphenix.protocol.PacketType;
 import com.comphenix.protocol.events.PacketAdapter;
 import com.comphenix.protocol.events.PacketEvent;
 import com.viaversion.viaversion.api.Via;
+import com.viaversion.viaversion.api.connection.ProtocolInfo;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.GameProfile;
 import com.viaversion.viaversion.api.minecraft.entitydata.EntityData;
+import com.viaversion.viaversion.api.platform.ViaInjector;
+import com.viaversion.viaversion.api.protocol.Protocol;
+import com.viaversion.viaversion.api.protocol.packet.Direction;
 import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
+import com.viaversion.viaversion.api.protocol.packet.State;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.api.type.types.version.Types1_19_4;
+import com.viaversion.viaversion.exception.CancelException;
 import com.viaversion.viaversion.libs.fastutil.ints.IntArrayList;
 import com.viaversion.viaversion.libs.fastutil.ints.IntList;
 import com.viaversion.viaversion.protocols.v1_19_3to1_19_4.packet.ClientboundPackets1_19_4;
 import com.viaversion.viaversion.protocols.v1_19_4to1_20.Protocol1_19_4To1_20;
+import io.netty.buffer.ByteBuf;
+import io.netty.channel.ChannelPipeline;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
@@ -94,11 +102,12 @@ public class FakePlayerPackets extends PacketAdapter {
       if (!connection.isActive() || connection.isPendingDisconnect()) {
         return;
       }
-      PacketWrapper.create(ClientboundPackets1_19_4.BUNDLE_DELIMITER, connection).send(Protocol1_19_4To1_20.class);
+      write(connection, PacketWrapper.create(ClientboundPackets1_19_4.BUNDLE_DELIMITER, connection), Protocol1_19_4To1_20.class);
       for (PacketWrapper packet : packets) {
-        packet.send(Protocol1_19_4To1_20.class);
+        write(connection, packet, Protocol1_19_4To1_20.class);
       }
-      PacketWrapper.create(ClientboundPackets1_19_4.BUNDLE_DELIMITER, connection).send(Protocol1_19_4To1_20.class);
+      write(connection, PacketWrapper.create(ClientboundPackets1_19_4.BUNDLE_DELIMITER, connection), Protocol1_19_4To1_20.class);
+      connection.getChannel().flush();
     });
   }
 
@@ -165,7 +174,7 @@ public class FakePlayerPackets extends PacketAdapter {
       if (!conn.isActive() || conn.isPendingDisconnect()) {
         return;
       }
-      PacketWrapper.create(ClientboundPackets1_19_4.BUNDLE_DELIMITER, conn).send(Protocol1_19_4To1_20.class);
+      write(conn, PacketWrapper.create(ClientboundPackets1_19_4.BUNDLE_DELIMITER, conn), Protocol1_19_4To1_20.class);
       HitboxFixPlugin.PLAYER_REGISTRY.forEachFake(entityId, null, (fakeId, fakeUuid, template) -> {
         // For teleport, change both id and coordinates
         if (packetType == PacketType.Play.Server.ENTITY_TELEPORT) {
@@ -178,7 +187,7 @@ public class FakePlayerPackets extends PacketAdapter {
           teleport.write(Types.BYTE, (byte) 0);
           teleport.write(Types.BYTE, (byte) 0);
           teleport.write(Types.BOOLEAN, onGround);
-          teleport.send(Protocol1_19_4To1_20.class);
+          write(conn, teleport, Protocol1_19_4To1_20.class);
         } else {
           // For relative move, use the same values and just change the entity id
           PacketWrapper relMove = PacketWrapper.create(ClientboundPackets1_19_4.MOVE_ENTITY_POS, conn);
@@ -187,10 +196,11 @@ public class FakePlayerPackets extends PacketAdapter {
           relMove.write(Types.SHORT, (short) (posY * 128));
           relMove.write(Types.SHORT, (short) (posZ * 128));
           relMove.write(Types.BOOLEAN, onGround);
-          relMove.send(Protocol1_19_4To1_20.class);
+          write(conn, relMove, Protocol1_19_4To1_20.class);
         }
       });
-      PacketWrapper.create(ClientboundPackets1_19_4.BUNDLE_DELIMITER, conn).send(Protocol1_19_4To1_20.class);
+      write(conn, PacketWrapper.create(ClientboundPackets1_19_4.BUNDLE_DELIMITER, conn), Protocol1_19_4To1_20.class);
+      conn.getChannel().flush();
     });
 
   }
@@ -206,6 +216,30 @@ public class FakePlayerPackets extends PacketAdapter {
       // Replace fake entity ID with real player ID
       int realId = HitboxFixPlugin.PLAYER_REGISTRY.fakeToReal(entityId);
       event.getPacket().getIntegers().write(0, realId);
+    }
+  }
+
+  // Sends a packet to the Via pipeline without flushing
+  private static void write(UserConnection connection, PacketWrapper wrapper, Class<? extends Protocol> protocolClass) {
+    if (wrapper.isCancelled()) {
+      return;
+    }
+    wrapper.resetReader();
+    final ProtocolInfo protocolInfo = connection.getProtocolInfo();
+    final List<Protocol> protocols = protocolInfo.getPipeline().pipes(protocolClass, true, Direction.CLIENTBOUND);
+    try {
+      wrapper.apply(Direction.CLIENTBOUND, State.PLAY, protocols);
+    } catch (CancelException e) {
+      return;
+    }
+    final ByteBuf output = connection.getChannel().alloc().buffer();
+    try {
+      wrapper.writeToBuffer(output);
+      final ChannelPipeline pipeline = connection.getChannel().pipeline();
+      final ViaInjector injector = Via.getManager().getInjector();
+      pipeline.context(injector.getEncoderName()).write(output.retain());
+    } finally {
+      output.release();
     }
   }
 }
