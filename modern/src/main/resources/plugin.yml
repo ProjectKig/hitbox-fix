@@ -1,0 +1,7 @@
+name: HitboxFix
+main: com.playkig.hitboxfix.HitboxFixPlugin
+version: "${git-sha}"
+description: Restores the player hitbox margin for 1.19.4+ players
+author: KIG Team
+depend: [ViaVersion]
+api-version: 26.3

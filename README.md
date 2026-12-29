@@ -8,6 +8,8 @@ It requires:
 * **ProtocolLib,** version 4.6.0 or higher
 * **ViaVersion,** version 5.11.0 or higher
 
+A plugin for KigPaper 26.3+ is also available.
+
 ## Background
 
 When the 1.9 update released, among the many combat-related changes was the removal of the hitbox attack margin
@@ -47,7 +49,7 @@ When this update was released, we quickly added support for it. However, there a
 The plugin uses fake invisible entities that overlap with the real entity to increase the apparent size of the hitbox.
 When a player interacts with one of the fake entities, the interaction is redirected to the real entity.
 The same design can be seen on servers like [Minemen Club](https://minemen.club) and it is, currently and in our
-opinion, the best solution to the problem. It also works around the sneaking problem because the fake entities will
+opinion, the best solution to the problem, even though it brings scaling concerns. It also works around the sneaking problem because the fake entities will
 simply not sneak.
 
 For mobs, the plugin can use the 1.19.4 [Interaction](https://minecraft.wiki/w/Interaction) entity, 
@@ -81,9 +83,6 @@ default config goes from 14 to 4
 
 The recommended minimum version is 1.20.5, especially considering the other legacy combat-related improvements found
 in newer versions, like sword blocking/consumables.
-
-It's also worth noting that this plugin merely serves as proof-of-concept, this does not depend on 1.8 functionality, so
-it can definitely be implemented on a modern server.
 
 ## License
 This plugin is distributed under the terms of the 

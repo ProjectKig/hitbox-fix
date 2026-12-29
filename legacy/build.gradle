@@ -1,0 +1,35 @@
+plugins {
+    id 'java'
+    id 'com.palantir.git-version' version '0.12.2'
+}
+
+group 'com.playkig'
+version '0.1.0-SNAPSHOT'
+
+base.archivesName = 'hitbox-fix'
+
+compileJava.options.encoding = 'UTF-8'
+compileTestJava.options.encoding = 'UTF-8'
+
+repositories {
+    mavenCentral()
+    maven { url 'https://repo.rocco.dev/repository/snapshots/' }
+    maven { url 'https://repo.rocco.dev/repository/releases/' }
+    maven { url "https://repo.viaversion.com" }
+}
+
+dependencies {
+    implementation group: 'org.github.paperspigot', name: 'paperspigot-api', version: '1.8.8-R0.1-SNAPSHOT'
+    compileOnly group: "com.comphenix.protocol", name: "ProtocolLib", version: "4.6.0"
+    compileOnly group: "com.viaversion", name: "viaversion", version: "5.11.0"
+    compileOnly group: "io.netty", name: "netty-all", version: "4.0.20.Final"
+}
+
+processResources {
+    filesMatching('**/plugin.yml') {
+        filter {
+            it.replace('${git-sha}', gitVersion())
+        }
+    }
+    outputs.upToDateWhen{ false }
+}

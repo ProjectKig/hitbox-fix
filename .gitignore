@@ -1,3 +1,6 @@
+/legacy/build
+/modern/build
+/modern/.gradle
 /build
 /.gradle
 /.idea
